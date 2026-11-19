@@ -3,3 +3,37 @@ title: "final_project"
 output: html_document
 ---
 
+```{r}
+library(tidyverse)
+
+aim_data <- read.csv("BLM_AIM_with_SiteID.csv")
+
+aim_data1 <- select(aim_data, Site_ID, State, EcolSiteName, TotalFoliarCover, Number.of.Native.Species, Number.of.Nonnative.Species, Number.of.Invasive.Species, Number.of.Total.Species)
+
+aim_data2 <- filter(aim_data1, EcolSiteName == "Mountain Loam")
+
+avg_cover <- mean(aim_data2$TotalFoliarCover, na.rm = T)
+avg_total_species <- mean(aim_data2$Number.of.Total.Species, na.rm = TRUE)
+
+mean_cover   <- mean(aim_data2$TotalFoliarCover, na.rm = TRUE)
+mean_density <- mean(aim_data2$Number.of.Total.Species, na.rm = TRUE)
+
+#naive comparison metrics
+naive_comp <- c(
+  TotalFoliarCover = mean_cover,
+  PlantDensity     = mean_density,
+  Difference       = mean_cover - mean_density,
+  Ratio            = mean_cover / mean_density
+)
+
+print(naive_comp)
+
+#bar plot
+barplot(
+  naive_comp[1:2],
+  main = "Naive Comparison: Cover vs. Density",
+  ylab = "Mean Value",
+  col  = c("orange", "blue")
+)
+```
+
