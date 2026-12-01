@@ -163,6 +163,113 @@ kable(metrics_table, col.names = c("Metric", "Value", "p-value"))
 
 library(gridExtra)
 
+
 png("metrics_table.png", width = 1800, height = 800, res = 300)
 grid.table(metrics_table, rows = NULL)
 dev.off()
+
+
+#1
+dwr_l5 <- read_csv("data_raw/DryWeightRank_StateTransition_VGS.csv") %>%
+  filter(SiteID == "LUSLU_5")
+
+daub_l5 <- read_excel(
+  "data_raw/Daubenmire_StateTransition_VGS.xlsx",
+  sheet = "Cover frequency (by quadrat)"
+) %>%
+  filter(SiteID == "LUSLU_5")
+
+# 2. Transect-Level DWR Composition (%)
+dwr_transect <- dwr_l5 %>%
+  mutate(Weight = case_when(
+    nValue == 1 ~ 70,
+    nValue == 2 ~ 21,
+    nValue == 3 ~ 9,
+    TRUE ~ 0
+  )) %>%
+  group_by(Transect, SpeciesSymbol) %>%
+  summarise(WeightSum = sum(Weight, na.rm = TRUE), .groups = "drop") %>%
+  group_by(Transect) %>%
+  mutate(Comp_Pct = (WeightSum / sum(WeightSum)) * 100) %>%
+  ungroup() %>%
+  select(Transect, SpeciesSymbol, Comp_Pct) %>%
+  mutate(Method = "DWR")
+
+# 3. Transect-Level Daubenmire Relative Cover (%)
+daub_transect <- daub_l5 %>%
+  group_by(Transect, SpeciesSymbol) %>%
+  summarise(CoverSum = sum(nValue, na.rm = TRUE), .groups = "drop") %>%
+  group_by(Transect) %>%
+  mutate(Comp_Pct = (CoverSum / sum(CoverSum)) * 100) %>%
+  ungroup() %>%
+  select(Transect, SpeciesSymbol, Comp_Pct) %>%
+  mutate(Method = "Daubenmire")
+
+# 4. Build Wide Community Matrix (5 Transects x 2 Methods = 10 Rows)
+combined_wide <- bind_rows(dwr_transect, daub_transect) %>%
+  pivot_wider(
+    names_from = SpeciesSymbol,
+    values_from = Comp_Pct,
+    values_fill = 0
+  )
+
+meta_df <- combined_wide %>% select(Transect, Method)
+comm_matrix <- combined_wide %>% select(-Transect, -Method)
+
+# 5. Blocked PERMANOVA (Bray-Curtis Dissimilarity)
+# Restricts permutations within each paired Transect (32 exact permutations)
+set.seed(42)
+perm_design <- how(blocks = meta_df$Transect, nperm = 999)
+
+permanova_l5 <- adonis2(
+  comm_matrix ~ Method,
+  data = meta_df,
+  method = "bray",
+  permutations = perm_design
+)
+
+print(permanova_l5)
+
+# 6. Homogeneity of Multivariate Dispersion Check
+bc_dist <- vegdist(comm_matrix, method = "bray")
+disp_l5 <- permutest(betadisper(bc_dist, meta_df$Method))
+print(disp_l5)
+
+
+permanova_table <- as.data.frame(permanova_l5) %>%
+  rownames_to_column(var = "Term") %>%
+  rename(
+    Df = Df,
+    SumOfSqs = SumOfSqs,
+    R2 = R2,
+    Pseudo_F = F,
+    p_value = `Pr(>F)`
+  ) %>%
+  mutate(across(where(is.numeric), ~ round(.x, 4)))
+
+# Option A: Export as CSV (open in Excel / paste into Word)
+write_csv(permanova_table, "permanova_luslu5.csv")
+
+# Option B: Export as a publication-ready PNG image (using gt)
+# install.packages(c("gt", "webshot2"))
+library(gt)
+
+permanova_table %>%
+  gt() %>%
+  sub_missing(missing_text = "—") %>%
+  cols_label(
+    Term = "Source",
+    Df = "df",
+    SumOfSqs = "Sum of Squares",
+    R2 = html("R<sup>2</sup>"),
+    Pseudo_F = "Pseudo-F",
+    p_value = "p-value"
+  ) %>%
+  tab_header(
+    title = "Blocked PERMANOVA Results (LUSLU_5)",
+    subtitle = "Bray-Curtis dissimilarity | 32 exact within-transect permutations"
+  ) %>%
+  gtsave("permanova_luslu5.png")
+
+# Option C: Export directly to a Word document (.docx)
+# permanova_table %>% gt() %>% gtsave("permanova_luslu5.docx")

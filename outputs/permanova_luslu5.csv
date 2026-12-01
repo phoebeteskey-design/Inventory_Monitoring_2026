@@ -1,0 +1,4 @@
+Term,Df,SumOfSqs,R2,Pseudo_F,p_value
+Model,1,0.0126,0.0111,0.0897,0.0625
+Residual,8,1.1276,0.9889,NA,NA
+Total,9,1.1403,1,NA,NA
