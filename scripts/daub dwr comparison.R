@@ -273,3 +273,5 @@ permanova_table %>%
 
 # Option C: Export directly to a Word document (.docx)
 # permanova_table %>% gt() %>% gtsave("permanova_luslu5.docx")
+
+knitr::spin("scripts/daub dwr comparison.R", knit = FALSE)
