@@ -29,5 +29,27 @@ library(tidyverse)
 
 ggplot(saguaro, aes(x = Age_yr)) +
   geom_histogram(bins = 10) +
+  labs(x = "Age", y = "Count", title = "Counts of saguaro by age")
   theme_minimal()
 
+saguaro2 <- read_csv("data_raw/saguaro_with_age.csv")
+
+ggplot(saguaro2, aes(x = Age)) +
+  geom_histogram(bins = 10) + 
+  labs(x = "Age", y = "Count", title = "Counts of saguaro by age")+
+  theme_minimal()
+
+height_counts <- saguaro %>%
+  count(Age_yr, name = "count")
+
+print(height_counts)
+
+slope <- read_csv("data_raw/aspect slope.csv")
+
+ggplot(slope, aes(x = `Ht(meters)`, y = `slope (deg)`))+
+  geom_point()+
+  geom_smooth(method = "lm")
+
+ggplot(slope, aes(x = `Aspect`, y = `Ht(meters)`))+
+  geom_boxplot()+
+  geom_jitter(alpha = 0.5, width = 0.1)
